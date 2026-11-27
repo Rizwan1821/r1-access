@@ -1,0 +1,2 @@
+# Assessment boundaries
+A bounded, non-rendering HTML parser records source locations, language inheritance, IDs, labels and simple inline color declarations. A separate immutable assessment stores automatic findings and snapshot identity. Manual observations attach only to an individual audit. The report presents line-level evidence and the previous revision’s differences. A CI exit threshold operates on new or current findings.
