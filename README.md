@@ -1,6 +1,8 @@
 # R1 Access
 Audit a local HTML revision, compare it with the previous source for the same page, then attach keyboard and screen-reader observations to that exact audit. The independent manual review makes it clear which parts were actually exercised.
-![Actual local audit of the supplied regional-language fixture](screenshots/workbench.png)
+![Exported audit of the regional-language revision, with a separate manual-review column](screenshots/workbench.png)
+
+The exported report is a static HTML handoff. It preserves what the source rules saw alongside pending keyboard and screen-reader checks; the recipient can open it without accessing the audit database.
 ### Reproduce the regression
 ```sh
 python3 -m access --db runtime/demo.db scan campus-events examples/baseline.html
