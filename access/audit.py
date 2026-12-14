@@ -21,7 +21,7 @@ def analyze(raw):
     if not dom.nodes:raise ValueError("No HTML elements found.")
     results={};prior_heading=0;inline_checks=0
     # Compute descendant name text once. Never store source text in output.
-    names={};labels={}
+    names={};labels=set()
     for n in reversed(dom.nodes):
         key=id(n);part=" ".join(n.text)
         if n.tag=="img":part=n.attrs.get("alt","")
@@ -29,7 +29,28 @@ def analyze(raw):
         names[key]=own
         if not n.hidden and own:
             pk=id(n.parent);names[pk]=(own+" "+names.get(pk,""))[:300]
-        if n.tag=="label" and n.attrs.get("for") and own and not n.hidden:labels[n.attrs["for"]]=True
+    # An explicit for targets only the first matching ID, even if it
+    # isn't labelable. Otherwise only the first labelable child in tree
+    # order gets the implicit label. Track identity, not a shared ID.
+    implicit = set()
+    for node in dom.nodes:
+        if node.tag not in {"button","input","meter","output","progress","select","textarea"}:
+            continue
+        if node.tag == "input" and node.attrs.get("type","").lower() == "hidden":
+            continue
+        parent = node.parent
+        while parent:
+            if parent.tag == "label" and "for" not in parent.attrs and id(parent) not in implicit:
+                implicit.add(id(parent))
+                if names[id(parent)]:
+                    labels.add(id(node))
+            parent = parent.parent
+    for label in dom.nodes:
+        if label.tag != "label" or label.hidden or not names[id(label)]:
+            continue
+        matches = dom.ids.get(label.attrs.get("for"))
+        if matches and matches[0].tag in {"button","input","select","textarea"}:
+            labels.add(id(matches[0]))
     def add(code,node,note):
         node_id=node.attrs.get("id","")
         key=("#"+node_id if node_id and len(node_id)<=120 and len(dom.ids[node_id])==1 else node.path)
@@ -46,11 +67,7 @@ def analyze(raw):
         if t in {"button","input","textarea","select","a"} and (t!="a" or "href" in a):
             kind=a.get("type","text").lower()
             referenced=any(names.get(id(x),"") for ref in a.get("aria-labelledby","").split() for x in dom.ids.get(ref,[]))
-            inherited=False;parent=n.parent
-            while parent:
-                if parent.tag=="label" and names.get(id(parent)):inherited=True;break
-                parent=parent.parent
-            named=bool(a.get("aria-label","").strip() or a.get("title","").strip() or referenced or labels.get(a.get("id")) or inherited)
+            named=bool(a.get("aria-label","").strip() or a.get("title","").strip() or referenced or id(n) in labels)
             if t in {"button","a"}:named=named or bool(names[id(n)])
             if t=="input":
                 if kind in {"submit","reset"}:named=True
@@ -73,4 +90,4 @@ def analyze(raw):
             if all(re.fullmatch(r"#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})",c) for c in (fg,bg)):
                 inline_checks+=1;ratio=contrast(fg,bg)
                 if ratio<4.5:add("contrast",n,f"Declared foreground/background pair measures {ratio:.2f}:1 before cascade or size adjustments.")
-    return dict(digest=hashlib.sha256(raw).hexdigest(),engine="0.1.0",nodes=len(dom.nodes),colour_pairs=inline_checks,findings=results)
+    return dict(digest=hashlib.sha256(raw).hexdigest(),engine="0.1.1",nodes=len(dom.nodes),colour_pairs=inline_checks,findings=results)

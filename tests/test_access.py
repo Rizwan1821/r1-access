@@ -20,6 +20,22 @@ class Checks(unittest.TestCase):
                      '<label>Room <input></label>','<button><img alt="Save"></button>',
                      '<span id=label>Next</span><a href="#" aria-labelledby=label></a>']:
             with self.subTest(html=html):self.assertFalse(scan(html)["findings"])
+    def test_label_targets(self):
+        cases = [
+            ('<label for=b>Other<input id=a></label><input id=b>', {'#a'}),
+            ('<label for="">Room<input id=a></label>', {'#a'}),
+            ('<label for=x>Room</label><input id=x><input id=x>', {'/html[1]/body[1]/input[2]'}),
+            ('<label for=x>Room</label><div id=x></div><input id=x>', {'/html[1]/body[1]/input[1]'}),
+            ('<label>Room <span><input id=a></span><input id=b></label>', {'#b'}),
+            ('<label>Room <input type=hidden><input id=a></label>', set()),
+            ('<label for=a>Room <input id=a></label>', set()),
+            ('<label for=x>Go</label><a id=x href="/"></a>', {'#x'}),
+        ]
+        for html, expected in cases:
+            with self.subTest(html=html):
+                findings = scan(html)["findings"].values()
+                self.assertEqual({f["location"] for f in findings if f["rule"] == "control-name"}, expected)
+
     def test_ignores_hidden_and_templates(self):
         self.assertFalse(scan('<template><button></button></template><div hidden><img></div>')["findings"])
     def test_duplicate_ids_do_not_overwrite(self):
